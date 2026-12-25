@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <title>测试视频 - YouTube</title>
+  <style>body { font-family: sans-serif; padding: 24px; }</style>
+</head>
+<body>
+  <h1>YouTube 内容脚本冒烟测试页</h1>
+  <div id="movie_player" style="height:240px;background:#111"></div>
+
+  <script>
+    // 把地址伪装成视频页，满足内容脚本的 isVideoPage 判断
+    history.replaceState(null, '', '/watch?v=TESTVIDEO01');
+
+    window.ytcfg = {
+      get: function (key) {
+        var cfg = {
+          INNERTUBE_API_KEY: 'TEST_API_KEY',
+          INNERTUBE_CONTEXT: { client: { clientName: 'WEB', clientVersion: '2.20250101.00.00', hl: 'zh-CN', gl: 'CN' } },
+          VISITOR_DATA: 'test-visitor'
+        };
+        return cfg[key];
+      }
+    };
+
+    window.ytInitialPlayerResponse = {
+      videoDetails: {
+        videoId: 'TESTVIDEO01',
+        title: '测试视频标题',
+        author: '测试频道',
+        lengthSeconds: '120',
+        channelId: 'UC_TEST'
+      },
+      captions: {
+        playerCaptionsTracklistRenderer: {
+          captionTracks: [
+            {
+              name: { simpleText: '中文（自动生成）' },
+              languageCode: 'zh-Hans',
+              kind: 'asr',
+              vssId: 'a.zh-Hans',
+              baseUrl: 'http://www.youtube.com/api/timedtext?v=TESTVIDEO01&lang=zh-Hans&kind=asr&fmt=json3'
+            }
+          ]
+        }
+      }
+    };
+
+    document.getElementById('movie_player').getPlayerResponse = function () {
+      return window.ytInitialPlayerResponse;
+    };
+  </script>
+
+</body>
+</html>

@@ -1,0 +1,20 @@
+/* 面板宿主：位置与层级的兜底样式，内部样式位于 Shadow DOM 中 */
+#ytdl-root {
+  position: fixed;
+  right: 18px;
+  bottom: 18px;
+  z-index: 2147483646;
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Microsoft YaHei", sans-serif;
+}
+
+#ytdl-root[data-hidden="true"] {
+  display: none !important;
+}
+
+@media (max-width: 640px) {
+  #ytdl-root {
+    right: 8px;
+    bottom: 8px;
+    left: 8px;
+  }
+}

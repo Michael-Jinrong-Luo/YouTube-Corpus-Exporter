@@ -1,0 +1,413 @@
+/**
+ * YouTube Cap Downloader — 页面桥接脚本（MAIN world）
+ *
+ * 运行在页面主世界，负责：
+ *  1. 在 document-start 拦截播放器自身的 timedtext / get_transcript / player 请求；
+ *  2. 读取 ytInitialPlayerResponse、ytcfg、ytInitialData；
+ *  3. 以页面身份（带 Cookie）发起字幕、转录请求，绕过 PO Token / CORS 限制；
+ *  4. 通过 window.postMessage 与隔离世界的内容脚本通信。
+ */
+(function () {
+  'use strict';
+
+  var CHANNEL = 'YTDL_BRIDGE_V1';
+  if (window.__ytdlBridgeLoaded) return;
+  window.__ytdlBridgeLoaded = true;
+
+  var captured = [];
+  var MAX_CAPTURED = 60;
+  var paramCache = { videoId: '', params: [] };
+  var bootMatch = location.search.match(/[?&]v=([^&]+)/);
+  var bootVideoId = bootMatch ? decodeURIComponent(bootMatch[1]) : '';
+  if (!bootVideoId) {
+    var shortsMatch = location.pathname.match(/^\/(?:shorts|embed|live)\/([^/?]+)/);
+    if (shortsMatch) bootVideoId = decodeURIComponent(shortsMatch[1]);
+  }
+
+  function remember(entry) {
+    captured.push(entry);
+    if (captured.length > MAX_CAPTURED) captured.shift();
+  }
+
+  function kindOf(url) {
+    if (!url || typeof url !== 'string') return '';
+    if (url.indexOf('/api/timedtext') !== -1) return 'timedtext';
+    if (url.indexOf('/youtubei/v1/get_transcript') !== -1) return 'transcript';
+    if (url.indexOf('/youtubei/v1/player') !== -1) return 'player';
+    return '';
+  }
+
+  /* ------------------------------- 网络拦截 ------------------------------- */
+
+  try {
+    var originalFetch = window.fetch;
+    if (typeof originalFetch === 'function' && !originalFetch.__ytdlHooked) {
+      var hookedFetch = function (input, init) {
+        var url = '';
+        try {
+          url = typeof input === 'string' ? input : (input && input.url) || String(input);
+        } catch (e) { /* ignore */ }
+        var kind = kindOf(url);
+        var promise = originalFetch.apply(this, arguments);
+        if (kind) {
+          var entry = { url: url, kind: kind, body: '', ts: Date.now() };
+          remember(entry);
+          try {
+            promise.then(function (response) {
+              try {
+                if (!response || !response.ok) return;
+                response.clone().text().then(function (text) {
+                  entry.body = text;
+                  entry.ts = Date.now();
+                }).catch(function () {});
+              } catch (e) { /* ignore */ }
+            }).catch(function () {});
+          } catch (e) { /* ignore */ }
+        }
+        return promise;
+      };
+      hookedFetch.__ytdlHooked = true;
+      window.fetch = hookedFetch;
+    }
+  } catch (e) { /* ignore */ }
+
+  try {
+    var originalOpen = XMLHttpRequest.prototype.open;
+    var originalSend = XMLHttpRequest.prototype.send;
+    if (!originalOpen.__ytdlHooked) {
+      XMLHttpRequest.prototype.open = function (method, url) {
+        try {
+          this.__ytdlKind = kindOf(typeof url === 'string' ? url : '');
+          this.__ytdlUrl = this.__ytdlKind ? String(url) : '';
+        } catch (e) { /* ignore */ }
+        return originalOpen.apply(this, arguments);
+      };
+      XMLHttpRequest.prototype.open.__ytdlHooked = true;
+      XMLHttpRequest.prototype.send = function () {
+        var self = this;
+        if (this.__ytdlKind) {
+          var entry = { url: this.__ytdlUrl, kind: this.__ytdlKind, body: '', ts: Date.now() };
+          remember(entry);
+          this.addEventListener('load', function () {
+            try {
+              entry.body = self.responseText || '';
+              entry.ts = Date.now();
+            } catch (e) { /* ignore */ }
+          });
+        }
+        return originalSend.apply(this, arguments);
+      };
+    }
+  } catch (e) { /* ignore */ }
+
+  /* ------------------------------ 页面数据读取 ------------------------------ */
+
+  function getPlayerResponse() {
+    try {
+      var player = document.querySelector('#movie_player');
+      if (player && typeof player.getPlayerResponse === 'function') {
+        var fromPlayer = player.getPlayerResponse();
+        if (fromPlayer && fromPlayer.videoDetails) return fromPlayer;
+      }
+    } catch (e) { /* ignore */ }
+    try {
+      if (window.ytInitialPlayerResponse && window.ytInitialPlayerResponse.videoDetails) {
+        return window.ytInitialPlayerResponse;
+      }
+    } catch (e) { /* ignore */ }
+    return null;
+  }
+
+  function getYtcfg(key) {
+    try {
+      if (window.ytcfg && typeof window.ytcfg.get === 'function') {
+        return window.ytcfg.get(key);
+      }
+    } catch (e) { /* ignore */ }
+    return undefined;
+  }
+
+  function trackLabel(track) {
+    var name = '';
+    try {
+      name = track.name && (track.name.simpleText ||
+        (track.name.runs && track.name.runs[0] && track.name.runs[0].text)) || '';
+    } catch (e) { /* ignore */ }
+    return {
+      label: name || track.languageCode || '未知语言',
+      languageCode: track.languageCode || '',
+      languageName: track.languageName || name || '',
+      kind: track.kind || '',
+      vssId: track.vssId || '',
+      autoGenerated: track.kind === 'asr',
+      baseUrl: track.baseUrl || '',
+      isTranslatable: !!track.isTranslatable
+    };
+  }
+
+  function collectTracks() {
+    var player = getPlayerResponse();
+    var tracks = (player && player.captions &&
+      player.captions.playerCaptionsTracklistRenderer &&
+      player.captions.playerCaptionsTracklistRenderer.captionTracks) || [];
+    var list = [];
+    var seen = {};
+    for (var i = 0; i < tracks.length; i++) {
+      var track = tracks[i];
+      if (!track || !track.baseUrl) continue;
+      var mapped = trackLabel(track);
+      var key = (mapped.vssId || '') + '|' + mapped.languageCode;
+      if (seen[key]) continue;
+      seen[key] = true;
+      list.push(mapped);
+    }
+    return list;
+  }
+
+  function collectTranscriptParams() {
+    var params = [];
+    var seen = {};
+    var stack = [];
+    try {
+      if (window.ytInitialData) stack.push(window.ytInitialData);
+    } catch (e) { /* ignore */ }
+    var guard = 0;
+    while (stack.length && guard < 40000) {
+      guard++;
+      var node = stack.pop();
+      if (!node || typeof node !== 'object') continue;
+      if (Array.isArray(node)) {
+        for (var i = 0; i < node.length; i++) {
+          if (node[i] && typeof node[i] === 'object') stack.push(node[i]);
+        }
+        continue;
+      }
+      try {
+        if (node.getTranscriptEndpoint && node.getTranscriptEndpoint.params) {
+          var value = String(node.getTranscriptEndpoint.params);
+          if (!seen[value]) {
+            seen[value] = true;
+            params.push(value);
+          }
+        }
+      } catch (e) { /* ignore */ }
+      for (var key in node) {
+        if (!Object.prototype.hasOwnProperty.call(node, key)) continue;
+        if (key === 'getTranscriptEndpoint') continue;
+        var child = node[key];
+        if (child && typeof child === 'object') stack.push(child);
+      }
+    }
+    return params;
+  }
+
+  function pageState() {
+    var player = getPlayerResponse();
+    var details = (player && player.videoDetails) || {};
+    var microformat = (player && player.microformat && player.microformat.playerMicroformatRenderer) || {};
+    var transcripts = [];
+    for (var i = 0; i < captured.length; i++) {
+      if (captured[i].kind === 'transcript' && captured[i].body) {
+        transcripts.push({ body: captured[i].body, ts: captured[i].ts });
+      }
+    }
+    return {
+      videoId: details.videoId || '',
+      title: details.title || '',
+      channel: details.author || microformat.ownerChannelName || '',
+      channelId: details.channelId || microformat.externalChannelId || '',
+      lengthSeconds: Number(details.lengthSeconds) || 0,
+      tracks: collectTracks(),
+      // ytInitialData 只在首次加载的视频上可信；SPA 切换视频后它仍是旧数据
+      transcriptParams: transcriptParamsFor(details.videoId || ''),
+      transcriptBodies: transcripts.slice(-3),
+      timedtext: captured.filter(function (e) { return e.kind === 'timedtext'; })
+        .slice(-12).map(function (e) { return { url: e.url, ts: e.ts, hasBody: !!e.body }; }),
+      apiKey: getYtcfg('INNERTUBE_API_KEY') || '',
+      visitorData: getYtcfg('VISITOR_DATA') || '',
+      context: getYtcfg('INNERTUBE_CONTEXT') || null,
+      clientName: getYtcfg('INNERTUBE_CLIENT_NAME') || '',
+      clientVersion: getYtcfg('INNERTUBE_CLIENT_VERSION') || ''
+    };
+  }
+
+  function transcriptParamsFor(videoId) {
+    if (!videoId) return [];
+    if (paramCache.videoId === videoId) return paramCache.params;
+    var params = videoId === bootVideoId ? collectTranscriptParams() : [];
+    paramCache = { videoId: videoId, params: params };
+    return params;
+  }
+
+  function capturedInfo() {
+    return {
+      timedtext: captured.filter(function (e) { return e.kind === 'timedtext'; })
+        .slice(-12).map(function (e) { return { url: e.url, ts: e.ts, hasBody: !!e.body }; }),
+      transcriptBodies: captured.filter(function (e) { return e.kind === 'transcript' && e.body; })
+        .slice(-3).map(function (e) { return { body: e.body, ts: e.ts }; })
+    };
+  }
+
+  function findCaptionedUrl(languageCode, requirePot) {
+    for (var i = captured.length - 1; i >= 0; i--) {
+      var entry = captured[i];
+      if (entry.kind !== 'timedtext' || !entry.url) continue;
+      try {
+        var url = new URL(entry.url, location.href);
+        if (requirePot && !url.searchParams.get('pot')) continue;
+        if (languageCode) {
+          var lang = url.searchParams.get('lang') || '';
+          if (lang && lang.split('-')[0] !== languageCode.split('-')[0]) continue;
+        }
+        return entry;
+      } catch (e) { /* ignore */ }
+    }
+    return null;
+  }
+
+  /* ------------------------------ 页面内请求 ------------------------------ */
+
+  async function pageFetch(url, options) {
+    var opts = options || {};
+    var init = {
+      method: opts.method || 'GET',
+      credentials: 'include',
+      cache: 'no-store',
+      headers: opts.headers || {}
+    };
+    if (opts.body != null) init.body = opts.body;
+    var response = await fetch(url, init);
+    var text = await response.text();
+    return { status: response.status, ok: response.ok, text: text };
+  }
+
+  function apiBase() {
+    var key = getYtcfg('INNERTUBE_API_KEY');
+    return '/youtubei/v1/get_transcript?prettyPrint=false' + (key ? '&key=' + encodeURIComponent(key) : '');
+  }
+
+  async function fetchTranscript(params) {
+    var context = getYtcfg('INNERTUBE_CONTEXT') || {
+      client: { clientName: 'WEB', clientVersion: '2.20250101.00.00', hl: 'zh-CN', gl: 'US' }
+    };
+    var result = await pageFetch(apiBase(), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ context: context, params: params })
+    });
+    return result;
+  }
+
+  async function triggerCaptions(languageCode) {
+    try {
+      var player = document.querySelector('#movie_player');
+      if (player && typeof player.setOption === 'function' && languageCode) {
+        player.setOption('captions', 'track', { languageCode: languageCode });
+        if (typeof player.playVideo === 'function') player.playVideo();
+      }
+    } catch (e) { /* ignore */ }
+    try {
+      var button = document.querySelector('.ytp-subtitles-button');
+      if (button && button.getAttribute('aria-pressed') !== 'true') button.click();
+    } catch (e) { /* ignore */ }
+    return true;
+  }
+
+  function sleep(ms) {
+    return new Promise(function (resolve) { setTimeout(resolve, ms); });
+  }
+
+  async function waitForTimedtext(languageCode, timeoutMs, requirePot) {
+    var deadline = Date.now() + Math.max(2000, Math.min(Number(timeoutMs) || 12000, 30000));
+    var entry = findCaptionedUrl(languageCode, requirePot);
+    while (!entry && Date.now() < deadline) {
+      await sleep(300);
+      entry = findCaptionedUrl(languageCode, requirePot);
+    }
+    if (!entry && requirePot) {
+      // 放宽条件，接受任意新捕获的字幕请求
+      for (var i = captured.length - 1; i >= 0; i--) {
+        if (captured[i].kind === 'timedtext' && captured[i].url) { entry = captured[i]; break; }
+      }
+    }
+    return entry ? { url: entry.url, body: entry.body || '', ts: entry.ts } : null;
+  }
+
+  async function handle(action, payload) {
+    switch (action) {
+      case 'ping':
+        return { ready: true, href: location.href };
+      case 'state':
+        return pageState();
+      case 'captured': {
+        return capturedInfo();
+      }
+      case 'fetchTimedtext': {
+        var url = payload && payload.url;
+        if (!url) throw new Error('缺少字幕地址');
+        var lang = payload && payload.languageCode;
+        var withPot = !!(payload && payload.withPot);
+        var target = url;
+        if (withPot) {
+          var potEntry = findCaptionedUrl(lang, true);
+          if (potEntry && potEntry.url) {
+            target = potEntry.url;
+          }
+        }
+        var parsed = new URL(target, location.href);
+        parsed.searchParams.set('fmt', 'json3');
+        var timed = await pageFetch(parsed.toString());
+        return timed;
+      }
+      case 'fetchTranscript':
+        return fetchTranscript(payload && payload.params);
+      case 'capturedTranscript':
+        return pageState().transcriptBodies;
+      case 'waitTimedtext':
+        return waitForTimedtext(payload && payload.languageCode, payload && payload.timeoutMs, !!(payload && payload.requirePot));
+      case 'triggerCaptions':
+        return triggerCaptions(payload && payload.languageCode);
+      case 'fetchJson': {
+        var fetchUrl = payload && payload.url;
+        if (!fetchUrl) throw new Error('缺少请求地址');
+        return pageFetch(fetchUrl, {
+          method: (payload && payload.method) || 'GET',
+          headers: { 'Content-Type': 'application/json' },
+          body: payload && payload.body
+        });
+      }
+      default:
+        throw new Error('未知的页面操作：' + action);
+    }
+  }
+
+  window.addEventListener('message', function (event) {
+    if (event.source !== window) return;
+    var data = event.data;
+    if (!data || data.channel !== CHANNEL || data.dir !== 'req') return;
+    var id = data.id;
+    var action = data.action;
+    Promise.resolve()
+      .then(function () { return handle(action, data.payload || {}); })
+      .then(function (result) {
+        window.postMessage({ channel: CHANNEL, dir: 'res', id: id, ok: true, data: result }, location.origin);
+      })
+      .catch(function (error) {
+        window.postMessage({
+          channel: CHANNEL,
+          dir: 'res',
+          id: id,
+          ok: false,
+          error: (error && error.message) || String(error)
+        }, location.origin);
+      });
+  });
+
+  // 通知隔离世界：桥接已就绪
+  window.postMessage({ channel: CHANNEL, dir: 'ready', href: location.href }, location.origin);
+
+  // 切换视频时清空上一页捕获的请求，避免把旧视频的字幕用到新视频上
+  window.addEventListener('yt-navigate-start', function () {
+    captured.length = 0;
+  });
+})();

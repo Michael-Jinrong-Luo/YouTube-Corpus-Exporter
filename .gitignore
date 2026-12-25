@@ -1,0 +1,21 @@
+# Dependencies and logs
+node_modules/
+npm-debug.log*
+*.log
+
+# Packed extension artifacts and private keys
+*.crx
+*.pem
+*.zip
+
+# OS / editor noise
+.DS_Store
+Thumbs.db
+desktop.ini
+.idea/
+.vscode/
+*.swp
+
+# Local screenshot debugging
+docs/screenshots/_*
+icons/_preview.png

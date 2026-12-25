@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <title>YouTube 字幕下载器</title>
+  <link rel="icon" href="../../icons/icon32.png">
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <header>
+    <img class="logo" src="../../icons/icon48.png" alt="">
+    <div class="titles">
+      <strong>YouTube 语料采集器</strong>
+      <small>为语料库研究而设计 · v2.2.0</small>
+    </div>
+  </header>
+
+  <section id="video" hidden>
+    <p class="video-title" id="videoTitle">—</p>
+    <p class="video-meta" id="videoMeta">—</p>
+    <div class="actions">
+      <button class="primary" id="download">下载当前语言</button>
+      <button id="panel">显示 / 隐藏面板</button>
+    </div>
+  </section>
+
+  <section id="empty">
+    <p id="emptyText">请在 YouTube 视频页面使用。</p>
+    <small>安装或更新扩展后，需要刷新已打开的 YouTube 页面。</small>
+  </section>
+
+  <footer>
+    <button class="link" id="options">设置</button>
+    <button class="link" id="shortcuts">快捷键</button>
+    <span class="hint">Alt+Shift+S</span>
+  </footer>
+
+  <script src="../shared/defaults.js"></script>
+  <script src="popup.js"></script>
+</body>
+</html>

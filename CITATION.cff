@@ -1,0 +1,38 @@
+cff-version: 1.2.0
+message: "If you use YouTube Cap Downloader in academic work, please cite it using these metadata."
+title: "YouTube Cap Downloader: A Corpus and Discourse Research Caption Collector"
+type: software
+version: "2.2.0"
+date-released: "2026-12-25"
+license: MIT
+abstract: >-
+  A Chrome/Edge extension for collecting YouTube captions and transcripts as
+  clean, local, research-ready corpus data. Designed for corpus linguistics,
+  discourse analysis and related language research. Supports TXT, SRT, VTT,
+  JSON, Markdown and CSV exports, multilingual batch collection, filename
+  presets and local-only processing.
+authors:
+  - family-names: Luo
+    given-names: "Michael J."
+    alias: "Michael-Jinrong-Luo"
+    website: "https://github.com/Michael-Jinrong-Luo"
+repository-code: "https://github.com/Michael-Jinrong-Luo/YouTube-Corpus-Exporter"
+url: "https://jr-l.com"
+keywords:
+  - corpus linguistics
+  - discourse analysis
+  - YouTube
+  - captions
+  - transcripts
+  - research data collection
+  - Chrome extension
+preferred-citation:
+  type: software
+  title: "YouTube Cap Downloader: A Corpus and Discourse Research Caption Collector"
+  authors:
+    - family-names: Luo
+      given-names: "Michael J."
+  year: 2026
+  version: "2.2.0"
+  license: MIT
+  url: "https://github.com/Michael-Jinrong-Luo/YouTube-Corpus-Exporter"

@@ -1,0 +1,87 @@
+{
+  "manifest_version": 3,
+  "name": "YouTube Cap Downloader — 语料库字幕采集",
+  "short_name": "YouTubeCapDownloader",
+  "version": "2.2.0",
+  "description": "专为语料库研究与语篇分析设计：把 YouTube 字幕/转录文本导出为 TXT、SRT、VTT、JSON、Markdown、CSV，支持多语言批量采集、文件名模板与本地保存。",
+  "homepage_url": "https://github.com/Michael-Jinrong-Luo/YouTube-Corpus-Exporter",
+  "minimum_chrome_version": "116",
+  "icons": {
+    "16": "icons/icon16.png",
+    "32": "icons/icon32.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
+  "permissions": [
+    "storage",
+    "downloads",
+    "contextMenus",
+    "activeTab",
+    "clipboardWrite"
+  ],
+  "host_permissions": [
+    "*://*.youtube.com/*",
+    "*://*.youtube-nocookie.com/*",
+    "*://*.googlevideo.com/*"
+  ],
+  "web_accessible_resources": [
+    {
+      "resources": ["icons/icon32.png", "icons/icon48.png"],
+      "matches": [
+        "*://www.youtube.com/*",
+        "*://m.youtube.com/*",
+        "*://www.youtube-nocookie.com/*"
+      ]
+    }
+  ],
+  "background": {
+    "service_worker": "src/background/service-worker.js"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "*://www.youtube.com/*",
+        "*://m.youtube.com/*",
+        "*://www.youtube-nocookie.com/*"
+      ],
+      "js": ["src/content/bridge.js"],
+      "run_at": "document_start",
+      "world": "MAIN",
+      "all_frames": false
+    },
+    {
+      "matches": [
+        "*://www.youtube.com/*",
+        "*://m.youtube.com/*",
+        "*://www.youtube-nocookie.com/*"
+      ],
+      "js": ["src/shared/defaults.js", "src/content/parser.js", "src/content/content.js"],
+      "css": ["src/content/content.css"],
+      "run_at": "document_idle",
+      "all_frames": false
+    }
+  ],
+  "action": {
+    "default_title": "YouTube 字幕下载器",
+    "default_popup": "src/popup/popup.html",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "32": "icons/icon32.png",
+      "48": "icons/icon48.png"
+    }
+  },
+  "options_ui": {
+    "page": "src/options/options.html",
+    "open_in_tab": true
+  },
+  "commands": {
+    "toggle-panel": {
+      "suggested_key": { "default": "Alt+Shift+S" },
+      "description": "显示/隐藏字幕下载面板"
+    },
+    "download-default": {
+      "suggested_key": { "default": "Alt+Shift+D" },
+      "description": "用当前设置下载字幕"
+    }
+  }
+}

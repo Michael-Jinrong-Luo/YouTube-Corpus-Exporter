@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>YouTube 语料采集器 · 设置</title>
+  <link rel="icon" href="../../icons/icon32.png">
+  <link rel="stylesheet" href="options.css">
+</head>
+<body>
+  <div class="page">
+    <header class="hero">
+      <img class="logo" src="../../icons/icon128.png" alt="YouTube Cap Downloader 图标">
+      <div class="hero-text">
+        <h1>YouTube Cap Downloader</h1>
+        <p>面向语料库研究与语篇分析的 YouTube 字幕 / 转录文本采集器</p>
+      </div>
+      <span class="version" id="version">v2.2.0</span>
+    </header>
+
+    <div class="notice" id="welcome" hidden>
+      🎉 安装成功！打开任意 YouTube 视频，右下角会出现采集面板；按 <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>S</kbd> 可随时显示或隐藏。
+    </div>
+
+    <main>
+      <section class="card">
+        <h2>导出</h2>
+        <div class="grid">
+          <label class="field">
+            <span>默认格式</span>
+            <select id="format">
+              <option value="txt">TXT 纯文本</option>
+              <option value="srt">SRT 字幕</option>
+              <option value="vtt">WebVTT 字幕</option>
+              <option value="json">JSON 结构化</option>
+              <option value="md">Markdown 笔记</option>
+              <option value="csv">CSV 表格</option>
+            </select>
+          </label>
+          <label class="field">
+            <span>保存子文件夹</span>
+            <input type="text" id="subfolder" spellcheck="false" placeholder="留空 = 下载目录根目录">
+          </label>
+        </div>
+        <div class="checks">
+          <label class="check"><input type="checkbox" id="ts"><span>在每行前加时间戳 [mm:ss]</span></label>
+          <label class="check"><input type="checkbox" id="paragraph"><span>纯文本合并为段落（更易阅读）</span></label>
+          <label class="check"><input type="checkbox" id="saveAs"><span>每次下载都询问保存位置</span></label>
+        </div>
+        <label class="field">
+          <span>文件名格式</span>
+          <select id="template"></select>
+          <input type="text" id="templateCustom" spellcheck="false" placeholder="{title}_{id}" hidden>
+          <small>可用占位符：{title} {channel} {id} {lang} {date} {time}</small>
+        </label>
+        <div class="preview">预览：<code id="preview">—</code></div>
+      </section>
+
+      <section class="card">
+        <h2>获取</h2>
+        <label class="check"><input type="checkbox" id="preferTranscript"><span>优先使用 YouTube「转录文本」接口（推荐）</span></label>
+        <div class="grid">
+          <label class="field">
+            <span>语言优先级</span>
+            <input type="text" id="priority" spellcheck="false" placeholder="zh,en">
+            <small>逗号分隔的语言前缀，用于自动选择字幕轨</small>
+          </label>
+          <label class="field">
+            <span>通道超时（秒）</span>
+            <input type="number" id="timeout" min="5" max="60" step="1">
+          </label>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2>界面与行为</h2>
+        <div class="checks">
+          <label class="check"><input type="checkbox" id="autoOpenPanel"><span>进入视频页自动显示面板</span></label>
+          <label class="check"><input type="checkbox" id="debug"><span>控制台输出调试日志</span></label>
+        </div>
+        <div class="grid">
+          <label class="field">
+            <span>批量下载间隔（毫秒）</span>
+            <input type="number" id="batchDelay" min="120" max="5000" step="20">
+            <small>多语言批量下载时，每个文件之间的等待时间</small>
+          </label>
+          <div class="field">
+            <span>键盘快捷键</span>
+            <button class="ghost" id="shortcuts">打开快捷键设置</button>
+            <small>默认 Alt+Shift+S 显示面板 / Alt+Shift+D 直接下载</small>
+          </div>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2>配置管理</h2>
+        <div class="row">
+          <button class="ghost" id="export">导出配置</button>
+          <button class="ghost" id="import">导入配置</button>
+          <button class="ghost danger" id="reset">恢复默认设置</button>
+          <input type="file" id="importFile" accept="application/json" hidden>
+        </div>
+        <p class="muted">配置通过浏览器账号同步（chrome.storage.sync），换设备也会保留。</p>
+      </section>
+
+      <section class="card about">
+        <h2>为语料库研究与语篇分析而设计</h2>
+        <p><strong>核心理念：</strong>把 YouTube 视频中的字幕与转录文本，快速整理成可检索、可复用、可跨语言比较的本地语料。无论是做话语分析、语用学、社会语言学、媒体研究还是语言教学研究，都可以用它把视频材料变成结构清晰、来源可溯的文本数据。</p>
+        <p>支持 TXT / SRT / VTT / JSON / Markdown / CSV 六种导出格式；可批量采集多语言字幕，按频道、语言、视频 ID、日期等规则命名文件，直接保存到研究项目目录。</p>
+        <p>本扩展由油猴脚本重写为 Manifest V3 扩展：使用页面桥接脚本拦截播放器字幕请求，配合后台跨域抓取与 <code>chrome.downloads</code> 下载，无需打开“另存为”窗口即可保存到指定子目录。</p>
+        <ul>
+          <li>权限 <code>downloads</code>：保存字幕文件；</li>
+          <li>权限 <code>storage</code>：记住你的设置；</li>
+          <li>权限 <code>contextMenus</code> / <code>clipboardWrite</code>：右键菜单与复制功能；</li>
+          <li>站点权限 <code>*.youtube.com</code>：读取页面字幕数据与下载字幕轨。</li>
+        </ul>
+        <p class="muted">字幕内容仅在本机处理，不会上传到任何服务器。请遵守 YouTube 服务条款及相关版权、隐私与研究伦理规范，仅采集你有权使用的内容。</p>
+        <div class="links">
+          <a href="https://github.com/Michael-Jinrong-Luo/YouTube-Corpus-Exporter" target="_blank" rel="noreferrer">GitHub 仓库</a>
+          <a href="https://github.com/Michael-Jinrong-Luo" target="_blank" rel="noreferrer">作者 GitHub 主页</a>
+          <a href="https://jr-l.com" target="_blank" rel="noreferrer">个人主页 / 播客</a>
+        </div>
+      </section>
+    </main>
+
+    <div class="save-toast" id="toast">已保存</div>
+  </div>
+
+  <script src="../shared/defaults.js"></script>
+  <script src="options.js"></script>
+</body>
+</html>

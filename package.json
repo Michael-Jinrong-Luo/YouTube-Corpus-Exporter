@@ -1,0 +1,29 @@
+{
+  "name": "youtube-corpus-exporter",
+  "version": "2.2.0",
+  "private": true,
+  "description": "A Chrome/Edge extension for collecting YouTube captions and transcripts as clean, research-ready corpus data. Built for corpus linguistics and discourse analysis.",
+  "homepage": "https://github.com/Michael-Jinrong-Luo/YouTube-Corpus-Exporter",
+  "author": {
+    "name": "Michael J. Luo",
+    "url": "https://github.com/Michael-Jinrong-Luo"
+  },
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Michael-Jinrong-Luo/YouTube-Corpus-Exporter.git"
+  },
+  "bugs": {
+    "url": "https://github.com/Michael-Jinrong-Luo/YouTube-Corpus-Exporter/issues"
+  },
+  "scripts": {
+    "test": "node scripts/test-parser.mjs && node scripts/test-background.mjs",
+    "smoke": "node scripts/smoke.mjs",
+    "screenshots": "node scripts/screenshots.mjs",
+    "check": "node --check src/background/service-worker.js && node --check src/content/bridge.js && node --check src/content/parser.js && node --check src/content/content.js && node --check src/options/options.js && node --check src/popup/popup.js",
+    "icons": "node scripts/generate-icons.mjs"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}
