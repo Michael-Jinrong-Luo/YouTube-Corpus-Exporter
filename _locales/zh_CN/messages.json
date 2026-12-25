@@ -1,0 +1,20 @@
+{
+  "extName": {
+    "message": "YouTube Cap Downloader — 语料库字幕采集"
+  },
+  "extShortName": {
+    "message": "语料采集器"
+  },
+  "extDescription": {
+    "message": "专为语料库研究与语篇分析设计：把 YouTube 字幕/转录文本导出为 TXT、SRT、VTT、JSON、Markdown、CSV，支持多语言批量采集、文件名模板与本地保存。"
+  },
+  "actionTitle": {
+    "message": "YouTube 语料采集器"
+  },
+  "cmdTogglePanel": {
+    "message": "显示/隐藏字幕采集面板"
+  },
+  "cmdDownloadDefault": {
+    "message": "用当前设置下载字幕"
+  }
+}

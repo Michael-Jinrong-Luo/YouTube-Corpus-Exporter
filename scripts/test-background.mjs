@@ -17,6 +17,7 @@ const store = {};
 
 const chromeStub = {
   storage: {
+    onChanged: { addListener() {} },
     sync: {
       async get(key) {
         if (typeof key === 'string') return { [key]: store[key] };
@@ -68,7 +69,8 @@ const sandbox = {
   clearTimeout,
   fetch: async () => ({ ok: true, status: 200, text: async () => '{}' }),
   importScripts(path) {
-    const code = path.endsWith('defaults.js') ? defaultsCode : readFileSync(resolve(root, path.replace(/^\//, '')), 'utf8');
+    const relative = String(path).replace(/^chrome-extension:\/\/test\//, '').replace(/^\//, '');
+    const code = readFileSync(resolve(root, relative), 'utf8');
     vm.runInContext(code, sandbox);
   }
 };
@@ -130,13 +132,25 @@ console.log('下载');
 console.log('下载内容为空');
 {
   const response = await send({ type: 'ytdl:download', payload: { filename: 'a.txt', text: '   ' } });
-  check('拒绝空文件', response.ok === false && /为空/.test(response.error), JSON.stringify(response));
+  check('拒绝空文件', response.ok === false && /empty|cancelled|为空/i.test(response.error), JSON.stringify(response));
 }
 
 console.log('未知消息');
 {
   const response = await send({ type: 'ytdl:unknown' });
   check('返回错误而不是崩溃', response.ok === false, JSON.stringify(response));
+}
+
+console.log('后台错误信息本地化');
+{
+  await send({ type: 'ytdl:updateSettings', payload: { patch: { language: 'zh' } } });
+  const zhMessage = await send({ type: 'ytdl:unknown' });
+  check('切换到中文后未知消息错误为中文', zhMessage.ok === false && /未知的消息类型/.test(zhMessage.error), JSON.stringify(zhMessage));
+  const zhEmpty = await send({ type: 'ytdl:download', payload: { filename: 'a.txt', text: ' ' } });
+  check('切换到中文后下载错误为中文', zhEmpty.ok === false && /为空/.test(zhEmpty.error), JSON.stringify(zhEmpty));
+  await send({ type: 'ytdl:updateSettings', payload: { patch: { language: 'en' } } });
+  const enEmpty = await send({ type: 'ytdl:download', payload: { filename: 'a.txt', text: ' ' } });
+  check('切换到英文后下载错误为英文', enEmpty.ok === false && /empty/i.test(enEmpty.error), JSON.stringify(enEmpty));
 }
 
 if (failed) {

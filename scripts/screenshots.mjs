@@ -309,7 +309,12 @@ async function capturePopup(browser, outPath) {
   const popup = await createCdp(target.webSocketDebuggerUrl);
   await popup.send('Runtime.enable');
   await popup.send('Page.enable');
-  await sleep(400);
+  for (let i = 0; i < 30; i++) {
+    await sleep(150);
+    try {
+      if (await evaluate(popup, 'document.documentElement.classList.contains("i18n-ready")')) break;
+    } catch (e) { /* loading */ }
+  }
   const text = await evaluate(popup, 'document.body.innerText');
   console.log('popup content:', text.replace(/\n+/g, ' | ').slice(0, 160));
   await screenshot(popup, outPath);
@@ -589,6 +594,62 @@ async function renderHtmlToPng(browser, html, width, height, outPath) {
   await browser.closePage(page);
 }
 
+async function setSettingsPatch(browser, patch) {
+  const sw = await createCdp(browser.workerTarget.webSocketDebuggerUrl);
+  await sw.send('Runtime.enable');
+  const result = await sw.send('Runtime.evaluate', {
+    expression: `new Promise(function(resolve, reject){
+      chrome.storage.sync.get('settings', function(data){
+        var next = Object.assign({}, data.settings || {}, ${JSON.stringify(patch)});
+        chrome.storage.sync.set({ settings: next }, function(){
+          if (chrome.runtime.lastError) reject(new Error(chrome.runtime.lastError.message));
+          else resolve(next);
+        });
+      });
+    })`,
+    awaitPromise: true,
+    returnByValue: true
+  });
+  if (result.exceptionDetails) {
+    sw.close();
+    throw new Error('设置截图配置失败：' + (result.exceptionDetails.exception?.description || result.exceptionDetails.text));
+  }
+  sw.close();
+  await sleep(800);
+  return result.result.value;
+}
+
+async function captureOptions(browser, filename) {
+  const optionsPage = await browser.newPage();
+  await optionsPage.cdp.send('Page.navigate', { url: `chrome-extension://${browser.extensionId}/src/options/options.html` });
+  for (let i = 0; i < 30; i++) {
+    await sleep(250);
+    try {
+      if (await evaluate(optionsPage.cdp, 'document.documentElement.classList.contains("i18n-ready")')) break;
+    } catch (e) { /* navigating */ }
+  }
+  await setViewport(optionsPage.cdp, 1280, 900, 1);
+  const optionsHeight = await evaluate(optionsPage.cdp, 'Math.max(document.documentElement.scrollHeight, document.body.scrollHeight)');
+  await setViewport(optionsPage.cdp, 1280, Math.min(2300, Math.max(1000, optionsHeight)), 1);
+  await sleep(400);
+  await screenshot(optionsPage.cdp, resolve(OUT, filename));
+  console.log('saved docs/screenshots/' + filename, optionsHeight);
+  await browser.closePage(optionsPage);
+}
+
+async function configureLightPanel(page) {
+  await setPanelOption(page.cdp, '#format', 'srt');
+  await setPanelOption(page.cdp, '#template', '__custom__');
+  await evaluate(page.cdp, `(function(){
+    var root = document.getElementById('ytdl-root').shadowRoot;
+    var input = root.getElementById('template-custom');
+    input.value = '{channel}_{title}_{lang}';
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    input.blur();
+  })()`);
+  await sleep(700);
+}
+
 async function main() {
   const browser = await launchBrowser({ width: 1440, height: 900 });
   console.log('extension:', browser.extensionId);
@@ -603,19 +664,13 @@ async function main() {
     }
   } catch (e) { /* ignore */ }
 
-  // ---------- 1. 设置页（使用全新配置下的默认状态） ----------
-  const optionsPage = await browser.newPage();
-  await optionsPage.cdp.send('Page.navigate', { url: `chrome-extension://${browser.extensionId}/src/options/options.html` });
-  await sleep(1200);
-  await setViewport(optionsPage.cdp, 1280, 900, 1);
-  const optionsHeight = await evaluate(optionsPage.cdp, 'Math.max(document.documentElement.scrollHeight, document.body.scrollHeight)');
-  await setViewport(optionsPage.cdp, 1280, Math.min(2200, Math.max(1000, optionsHeight)), 1);
-  await sleep(400);
-  await screenshot(optionsPage.cdp, resolve(OUT, 'options.png'));
-  console.log('saved docs/screenshots/options.png', optionsHeight);
-  await browser.closePage(optionsPage);
+  // ================= English UI (manual language: en) =================
+  await setSettingsPatch(browser, { language: 'en', format: 'txt', filenameTemplate: '{title}_{id}' });
 
-  // ---------- 2. 深色界面（完整观看页） ----------
+  // ---------- 1. Options page ----------
+  await captureOptions(browser, 'options.png');
+
+  // ---------- 2. Dark panel ----------
   const darkPage = await browser.newPage();
   await setViewport(darkPage.cdp, 1440, 900, 1);
   await navigateToMockYouTube(darkPage, buildDemoHtml('dark'), VIDEO_ID);
@@ -624,29 +679,20 @@ async function main() {
   console.log('saved docs/screenshots/panel-dark.png');
   await browser.closePage(darkPage);
 
-  // ---------- 3. 浅色界面（完整观看页 + 透明背景面板特写） ----------
+  // ---------- 3. Light panel + English popup + transparent close-up ----------
   const lightPage = await browser.newPage();
   await setViewport(lightPage.cdp, 1440, 900, 1);
   await navigateToMockYouTube(lightPage, buildDemoHtml('light'), VIDEO_ID);
   await sleep(900);
-  await setPanelOption(lightPage.cdp, '#format', 'srt');
-  await setPanelOption(lightPage.cdp, '#template', '__custom__');
-  await evaluate(lightPage.cdp, `(function(){
-    var root = document.getElementById('ytdl-root').shadowRoot;
-    var input = root.getElementById('template-custom');
-    input.value = '{channel}_{title}_{lang}';
-    input.dispatchEvent(new Event('input', { bubbles: true }));
-    input.blur();
-  })()`);
-  await sleep(700);
+  await configureLightPanel(lightPage);
   await screenshot(lightPage.cdp, resolve(OUT, 'panel-light.png'));
   console.log('saved docs/screenshots/panel-light.png');
 
-  // 弹窗截图（此时活动标签页是刚打开的浅色演示视频页）
+  // English popup screenshot (active tab is the light demo watch page)
   const popupOk = await capturePopup(browser, resolve(OUT, 'popup.png'));
   if (popupOk) console.log('saved docs/screenshots/popup.png');
 
-  // 透明背景的面板特写，用作 README 首图 / 社交预览的素材
+  // Transparent close-up used inside the hero poster
   await setViewport(lightPage.cdp, 1440, 980, 2);
   await evaluate(lightPage.cdp, `(function(){
     var host = document.getElementById('ytdl-root');
@@ -685,7 +731,7 @@ async function main() {
   console.log('saved docs/screenshots/panel-closeup.png');
   await browser.closePage(lightPage);
 
-  // ---------- 4. 品牌首图 / 社交预览（真实面板特写 + 图标） ----------
+  // ---------- 4. Brand hero / social preview ----------
   const panelDataUri = 'data:image/png;base64,' + readFileSync(transparentPath).toString('base64');
   const iconDataUri = 'data:image/png;base64,' + readFileSync(resolve(projectRoot, 'icons/icon256.png')).toString('base64');
   const heroPath = resolve(OUT, 'hero.png');
@@ -693,13 +739,45 @@ async function main() {
   copyFileSync(heroPath, resolve(projectRoot, 'docs/social-preview.png'));
   console.log('saved docs/screenshots/hero.png and docs/social-preview.png');
 
-  // ---------- 5. 设计海报：研究工作流 ----------
+  // ---------- 5. Workflow poster ----------
   await renderHtmlToPng(browser, buildWorkflowHtml(iconDataUri), 1600, 1000, resolve(OUT, 'poster-workflow.png'));
   console.log('saved docs/screenshots/poster-workflow.png');
 
-  // ---------- 6. 设计海报：六种导出格式 ----------
+  // ---------- 6. Export formats poster ----------
   await renderHtmlToPng(browser, buildFormatsHtml(iconDataUri), 1600, 1000, resolve(OUT, 'poster-formats.png'));
   console.log('saved docs/screenshots/poster-formats.png');
+
+  // ================= 简体中文界面（language: zh） =================
+  await setSettingsPatch(browser, {
+    language: 'zh',
+    format: 'txt',
+    filenameTemplate: '{title}_{id}',
+    subfolder: 'YouTube字幕'
+  });
+
+  // ---------- 7. 中文设置页 ----------
+  await captureOptions(browser, 'options-zh.png');
+
+  // ---------- 8. 中文深色面板 ----------
+  const darkZhPage = await browser.newPage();
+  await setViewport(darkZhPage.cdp, 1440, 900, 1);
+  await navigateToMockYouTube(darkZhPage, buildDemoHtml('dark'), VIDEO_ID);
+  await sleep(900);
+  await screenshot(darkZhPage.cdp, resolve(OUT, 'panel-dark-zh.png'));
+  console.log('saved docs/screenshots/panel-dark-zh.png');
+  await browser.closePage(darkZhPage);
+
+  // ---------- 9. 中文浅色面板 + 中文弹窗 ----------
+  const lightZhPage = await browser.newPage();
+  await setViewport(lightZhPage.cdp, 1440, 900, 1);
+  await navigateToMockYouTube(lightZhPage, buildDemoHtml('light'), VIDEO_ID);
+  await sleep(900);
+  await configureLightPanel(lightZhPage);
+  await screenshot(lightZhPage.cdp, resolve(OUT, 'panel-light-zh.png'));
+  console.log('saved docs/screenshots/panel-light-zh.png');
+  const popupZhOk = await capturePopup(browser, resolve(OUT, 'popup-zh.png'));
+  if (popupZhOk) console.log('saved docs/screenshots/popup-zh.png');
+  await browser.closePage(lightZhPage);
 
   await browser.close();
 }

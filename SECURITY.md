@@ -2,7 +2,7 @@
 
 ## Supported versions
 
-The latest release on the `main` branch receives security fixes. At the time of writing this is **2.2.0**.
+The latest release on the `main` branch receives security fixes. At the time of writing this is **2.3.0**.
 
 ## Reporting a vulnerability
 

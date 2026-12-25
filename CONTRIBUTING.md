@@ -28,8 +28,9 @@ To load the extension: open `chrome://extensions`, enable **Developer mode**, cl
 2. Run `npm test` and `npm run check`.
 3. For UI changes, run `npm run smoke` if a Chromium browser is available. On Windows, `npm run smoke` prefers Edge; set `CHROME_PATH` to use another Chromium binary.
 4. If you change the interface, regenerate screenshots and posters with `npm run screenshots` and check that the README images still make sense.
-5. Do not commit `.crx`, `.pem`, tokens, cookies, real personal data or third-party transcripts.
-6. Update `CHANGELOG.md` for user-visible changes.
+5. If you add or change visible UI copy, update both `en` and `zh` dictionaries in `src/shared/i18n.js` (and the matching `data-i18n` attributes in the options/popup pages). `npm test` runs the i18n parity checks.
+6. Do not commit `.crx`, `.pem`, tokens, cookies, real personal data or third-party transcripts.
+7. Update `CHANGELOG.md` for user-visible changes.
 
 ## Design and research principles
 

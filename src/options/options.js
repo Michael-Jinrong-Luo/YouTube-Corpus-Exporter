@@ -1,16 +1,16 @@
-/* global YTDL_DEFAULTS, YTDL_SETTINGS_KEY, YTDL_EXT_VERSION */
+/* global YTDL_DEFAULTS, YTDL_SETTINGS_KEY, YTDL_EXT_VERSION, YTDL_I18N */
 (function () {
   'use strict';
 
   const DEFAULTS = window.YTDL_DEFAULTS || {};
   const KEY = window.YTDL_SETTINGS_KEY || 'settings';
+  const I18N = window.YTDL_I18N;
   const PRESETS = window.YTDL_FILENAME_PRESETS || [
-    { value: '{title}_{id}', label: '视频标题_视频ID（默认）' },
-    { value: '{title}', label: '仅视频标题' },
-    { value: '{channel}_{title}', label: '频道名_视频标题' }
+    { value: '{title}_{id}', labelKey: 'preset.title_id' },
+    { value: '{title}', labelKey: 'preset.title' },
+    { value: '{channel}_{title}', labelKey: 'preset.channel_title' }
   ];
   const FORMAT_EXT = { txt: 'txt', srt: 'srt', vtt: 'vtt', json: 'json', md: 'md', csv: 'csv' };
-  const SAMPLE = { title: '示例视频标题', channel: '示例频道', id: 'dQw4w9WgXcQ', lang: 'zh-Hans' };
 
   const fields = {
     format: byId('format'),
@@ -25,7 +25,8 @@
     timeout: byId('timeout'),
     autoOpenPanel: byId('autoOpenPanel'),
     debug: byId('debug'),
-    batchDelay: byId('batchDelay')
+    batchDelay: byId('batchDelay'),
+    language: byId('language')
   };
 
   let settings = Object.assign({}, DEFAULTS);
@@ -36,17 +37,35 @@
     return document.getElementById(id);
   }
 
+  function currentLanguage() {
+    return I18N.resolveLanguage(settings.language);
+  }
+
+  function t(key, params) {
+    return I18N.translate(currentLanguage(), key, params);
+  }
+
   function populateTemplates() {
     PRESETS.forEach(function (preset) {
       const option = document.createElement('option');
       option.value = preset.value;
-      option.textContent = preset.label;
       fields.template.appendChild(option);
     });
     const customOption = document.createElement('option');
     customOption.value = '__custom__';
-    customOption.textContent = '自定义…';
     fields.template.appendChild(customOption);
+    applyTemplateLabels();
+  }
+
+  function applyTemplateLabels() {
+    Array.from(fields.template.options).forEach(function (option) {
+      if (option.value === '__custom__') {
+        option.textContent = t('preset.custom');
+        return;
+      }
+      const preset = PRESETS.find(function (item) { return item.value === option.value; });
+      option.textContent = preset ? t(preset.labelKey) : option.value;
+    });
   }
 
   function sanitizeName(name) {
@@ -65,10 +84,10 @@
   function buildPreview() {
     const now = new Date();
     const values = {
-      title: sanitizeName(SAMPLE.title),
-      channel: sanitizeName(SAMPLE.channel),
-      id: SAMPLE.id,
-      lang: SAMPLE.lang,
+      title: sanitizeName(t('options.sampleTitle')),
+      channel: sanitizeName(t('options.sampleChannel')),
+      id: 'dQw4w9WgXcQ',
+      lang: 'zh-Hans',
       date: now.getFullYear() + '-' + pad(now.getMonth() + 1) + '-' + pad(now.getDate()),
       time: pad(now.getHours()) + pad(now.getMinutes()) + pad(now.getSeconds())
     };
@@ -114,6 +133,7 @@
     fields.autoOpenPanel.checked = !!settings.autoOpenPanel;
     fields.debug.checked = !!settings.debug;
     fields.batchDelay.value = Number(settings.batchDelayMs) || 400;
+    fields.language.value = settings.language || 'auto';
     syncDependentFields();
     buildPreview();
   }
@@ -141,6 +161,17 @@
     };
   }
 
+  function applyLanguage() {
+    const language = currentLanguage();
+    I18N.applyToDocument(document, language);
+    document.title = t('options.title');
+    byId('version').textContent = 'v' + (window.YTDL_EXT_VERSION || '2.3.0');
+    byId('toast').textContent = t('options.saved');
+    applyTemplateLabels();
+    buildPreview();
+    document.documentElement.classList.add('i18n-ready');
+  }
+
   function scheduleSave() {
     buildPreview();
     syncDependentFields();
@@ -149,9 +180,9 @@
   }
 
   async function save() {
-    settings = Object.assign({}, DEFAULTS, readForm());
+    settings = Object.assign({}, DEFAULTS, readForm(), { language: fields.language.value || 'auto' });
     await chrome.storage.sync.set({ [KEY]: settings });
-    showToast('已保存');
+    showToast(t('options.saved'));
   }
 
   function showToast(text) {
@@ -170,13 +201,31 @@
       settings = Object.assign({}, DEFAULTS);
     }
     fillForm();
+    applyLanguage();
   }
 
   Object.keys(fields).forEach(function (key) {
     if (!fields[key]) return;
-    if (key === 'template' || key === 'templateCustom') return;
+    if (key === 'template' || key === 'templateCustom' || key === 'language') return;
     fields[key].addEventListener('input', scheduleSave);
     fields[key].addEventListener('change', scheduleSave);
+  });
+
+  fields.language.addEventListener('change', async function () {
+    settings = Object.assign({}, DEFAULTS, settings, readForm(), { language: fields.language.value || 'auto' });
+    await chrome.storage.sync.set({ [KEY]: settings });
+    applyLanguage();
+    showToast(t('options.saved'));
+  });
+
+  chrome.storage.onChanged.addListener(function (changes, area) {
+    if (area !== 'sync' || !changes.settings || !changes.settings.newValue) return;
+    const nextLanguage = changes.settings.newValue.language || 'auto';
+    if (nextLanguage !== (settings.language || 'auto')) {
+      settings.language = nextLanguage;
+      fields.language.value = nextLanguage;
+      applyLanguage();
+    }
   });
 
   fields.template.addEventListener('change', function () {
@@ -202,11 +251,12 @@
   });
 
   byId('reset').addEventListener('click', async function () {
-    if (!confirm('恢复默认设置？当前配置将被覆盖。')) return;
+    if (!confirm(t('options.resetConfirm'))) return;
     settings = Object.assign({}, DEFAULTS);
     await chrome.storage.sync.set({ [KEY]: settings });
     fillForm();
-    showToast('已恢复默认');
+    applyLanguage();
+    showToast(t('options.resetDone'));
   });
 
   byId('export').addEventListener('click', function () {
@@ -233,15 +283,14 @@
       settings = Object.assign({}, DEFAULTS, parsed, {});
       await chrome.storage.sync.set({ [KEY]: settings });
       fillForm();
-      showToast('配置已导入');
+      applyLanguage();
+      showToast(t('options.imported'));
     } catch (error) {
-      showToast('导入失败：不是有效的配置文件');
+      showToast(t('options.importFailed'));
     }
     event.target.value = '';
   });
 
-  const versionLabel = window.YTDL_EXT_VERSION || '2.2.0';
-  byId('version').textContent = 'v' + versionLabel;
   if (new URLSearchParams(location.search).get('welcome') === '1') {
     byId('welcome').hidden = false;
   }

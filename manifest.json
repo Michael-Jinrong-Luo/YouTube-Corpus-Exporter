@@ -1,9 +1,10 @@
 {
   "manifest_version": 3,
-  "name": "YouTube Cap Downloader — 语料库字幕采集",
-  "short_name": "YouTubeCapDownloader",
-  "version": "2.2.0",
-  "description": "专为语料库研究与语篇分析设计：把 YouTube 字幕/转录文本导出为 TXT、SRT、VTT、JSON、Markdown、CSV，支持多语言批量采集、文件名模板与本地保存。",
+  "default_locale": "en",
+  "name": "__MSG_extName__",
+  "short_name": "__MSG_extShortName__",
+  "version": "2.3.0",
+  "description": "__MSG_extDescription__",
   "homepage_url": "https://github.com/Michael-Jinrong-Luo/YouTube-Corpus-Exporter",
   "minimum_chrome_version": "116",
   "icons": {
@@ -55,14 +56,14 @@
         "*://m.youtube.com/*",
         "*://www.youtube-nocookie.com/*"
       ],
-      "js": ["src/shared/defaults.js", "src/content/parser.js", "src/content/content.js"],
+      "js": ["src/shared/defaults.js", "src/shared/i18n.js", "src/content/parser.js", "src/content/content.js"],
       "css": ["src/content/content.css"],
       "run_at": "document_idle",
       "all_frames": false
     }
   ],
   "action": {
-    "default_title": "YouTube 字幕下载器",
+    "default_title": "__MSG_actionTitle__",
     "default_popup": "src/popup/popup.html",
     "default_icon": {
       "16": "icons/icon16.png",
@@ -77,11 +78,11 @@
   "commands": {
     "toggle-panel": {
       "suggested_key": { "default": "Alt+Shift+S" },
-      "description": "显示/隐藏字幕下载面板"
+      "description": "__MSG_cmdTogglePanel__"
     },
     "download-default": {
       "suggested_key": { "default": "Alt+Shift+D" },
-      "description": "用当前设置下载字幕"
+      "description": "__MSG_cmdDownloadDefault__"
     }
   }
 }

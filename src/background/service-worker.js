@@ -1,4 +1,4 @@
-/* global YTDL_DEFAULTS, YTDL_SETTINGS_KEY */
+/* global YTDL_DEFAULTS, YTDL_SETTINGS_KEY, YTDL_I18N */
 /**
  * YouTube Cap Downloader — Service Worker
  *
@@ -6,9 +6,15 @@
  * 设置持久化、右键菜单与快捷键。
  */
 importScripts(chrome.runtime.getURL('src/shared/defaults.js'));
+importScripts(chrome.runtime.getURL('src/shared/i18n.js'));
 
 const SETTINGS_KEY = (typeof YTDL_SETTINGS_KEY !== 'undefined' && YTDL_SETTINGS_KEY) || 'settings';
 const DEFAULTS = YTDL_DEFAULTS;
+let backgroundLanguage = 'en';
+
+function tbg(key, params) {
+  return YTDL_I18N.translate(backgroundLanguage, key, params);
+}
 
 const ALLOWED_HOST_SUFFIXES = ['youtube.com', 'youtube-nocookie.com', 'googlevideo.com'];
 const INNERTUBE_CLIENTS = [
@@ -23,7 +29,9 @@ const FALLBACK_API_KEY = 'AIzaSyAO_FJ2SlqU8Q4STEHLGCilw_Y9_11qcW8';
 
 async function getSettings() {
   const stored = await chrome.storage.sync.get(SETTINGS_KEY);
-  return Object.assign({}, DEFAULTS, stored[SETTINGS_KEY] || {});
+  const settings = Object.assign({}, DEFAULTS, stored[SETTINGS_KEY] || {});
+  backgroundLanguage = YTDL_I18N.resolveLanguage(settings.language);
+  return settings;
 }
 
 async function saveSettings(patch) {
@@ -43,13 +51,13 @@ function assertAllowedUrl(rawUrl) {
   try {
     url = new URL(rawUrl);
   } catch (e) {
-    throw new Error('无效的请求地址');
+    throw new Error(tbg('err.invalidUrl'));
   }
   if (url.protocol !== 'https:' && url.protocol !== 'http:') {
-    throw new Error('仅支持 http(s) 请求');
+    throw new Error(tbg('err.protocol'));
   }
   if (!isAllowedHost(url.hostname)) {
-    throw new Error('域名不在允许范围内：' + url.hostname);
+    throw new Error(tbg('err.domain', { host: url.hostname }));
   }
   return url;
 }
@@ -79,7 +87,7 @@ async function fetchJson(url, options, timeoutMs) {
   try {
     return JSON.parse(text);
   } catch (e) {
-    throw new Error('返回内容不是合法 JSON');
+    throw new Error(tbg('err.json'));
   }
 }
 
@@ -129,7 +137,7 @@ const MIME_BY_EXT = {
 
 async function downloadOne(payload) {
   const text = String(payload && payload.text != null ? payload.text : '');
-  if (!text.trim()) throw new Error('字幕内容为空，已取消下载');
+  if (!text.trim()) throw new Error(tbg('err.emptyCaption'));
   const filename = sanitizeRelativePath((payload && payload.filename) || 'youtube-captions.txt');
   const ext = (filename.split('.').pop() || 'txt').toLowerCase();
   const mime = (payload && payload.mime) || MIME_BY_EXT[ext] || 'text/plain';
@@ -145,7 +153,7 @@ async function downloadOne(payload) {
 
 async function downloadBatch(payload) {
   const files = (payload && payload.files) || [];
-  if (!Array.isArray(files) || !files.length) throw new Error('没有要下载的文件');
+  if (!Array.isArray(files) || !files.length) throw new Error(tbg('err.noFiles'));
   const gap = Math.max(120, Number(payload.gapMs) || 400);
   const results = [];
   for (let i = 0; i < files.length; i++) {
@@ -171,7 +179,7 @@ function mapCaptionTracks(tracks, source) {
           (track.name.runs && track.name.runs[0] && track.name.runs[0].text))) || '';
       } catch (e) { /* ignore */ }
       return {
-        label: name || track.languageCode || '未知语言',
+        label: name || track.languageCode || '',
         languageCode: track.languageCode || '',
         languageName: track.languageName || name || '',
         kind: track.kind || '',
@@ -185,7 +193,7 @@ function mapCaptionTracks(tracks, source) {
 
 async function innertubePlayer(payload) {
   const videoId = payload && payload.videoId;
-  if (!videoId) throw new Error('缺少视频 ID');
+  if (!videoId) throw new Error(tbg('err.noVideoId'));
   const apiKey = (payload && payload.apiKey) || FALLBACK_API_KEY;
   const visitorData = (payload && payload.visitorData) || '';
   const url = 'https://www.youtube.com/youtubei/v1/player?prettyPrint=false&key=' + encodeURIComponent(apiKey);
@@ -225,22 +233,25 @@ async function innertubePlayer(payload) {
       errors.push(client.clientName + ': ' + ((error && error.message) || error));
     }
   }
-  throw new Error('备用通道未取到字幕轨' + (errors.length ? '（' + errors.slice(0, 2).join('；') + '）' : ''));
+  throw new Error(tbg('err.fallbackTracks', {
+    detail: errors.length ? tbg('err.fallbackDetail', { detail: errors.slice(0, 2).join(tbg('list.separator')) }) : ''
+  }));
 }
 
 /* --------------------------- 默认语言 / 菜单 --------------------------- */
 
-function createContextMenus() {
+function createContextMenus(language) {
+  if (language === 'zh' || language === 'en') backgroundLanguage = language;
   chrome.contextMenus.removeAll(() => {
     chrome.contextMenus.create({
       id: 'ytdl-download',
-      title: '下载此视频字幕',
+      title: tbg('menu.download'),
       contexts: ['page', 'video'],
       documentUrlPatterns: ['*://*.youtube.com/watch*', '*://*.youtube.com/shorts/*']
     });
     chrome.contextMenus.create({
       id: 'ytdl-panel',
-      title: '显示/隐藏字幕下载面板',
+      title: tbg('menu.togglePanel'),
       contexts: ['page'],
       documentUrlPatterns: ['*://*.youtube.com/*']
     });
@@ -280,19 +291,33 @@ chrome.runtime.onInstalled.addListener(async (details) => {
   try {
     const stored = await chrome.storage.sync.get(SETTINGS_KEY);
     if (!stored[SETTINGS_KEY]) {
-      await chrome.storage.sync.set({ [SETTINGS_KEY]: Object.assign({}, DEFAULTS) });
+      const defaults = Object.assign({}, DEFAULTS);
+      if (YTDL_I18N.resolveLanguage(defaults.language) === 'zh') defaults.subfolder = 'YouTube字幕';
+      await chrome.storage.sync.set({ [SETTINGS_KEY]: defaults });
     } else {
       await chrome.storage.sync.set({ [SETTINGS_KEY]: Object.assign({}, DEFAULTS, stored[SETTINGS_KEY]) });
     }
   } catch (e) { /* ignore */ }
-  createContextMenus();
+  await getSettings();
+  createContextMenus(backgroundLanguage);
   if (details && details.reason === 'install') {
     chrome.tabs.create({ url: chrome.runtime.getURL('src/options/options.html?welcome=1') });
   }
 });
 
-chrome.runtime.onStartup.addListener(() => {
-  createContextMenus();
+chrome.runtime.onStartup.addListener(async () => {
+  await getSettings();
+  createContextMenus(backgroundLanguage);
+});
+
+chrome.storage.onChanged.addListener((changes, area) => {
+  if (area !== 'sync' || !changes.settings) return;
+  const next = Object.assign({}, DEFAULTS, changes.settings.newValue || {});
+  const language = YTDL_I18N.resolveLanguage(next.language);
+  if (language !== backgroundLanguage) {
+    backgroundLanguage = language;
+    createContextMenus(language);
+  }
 });
 
 /* ------------------------------ 消息路由 ------------------------------ */
@@ -310,12 +335,12 @@ const handlers = {
   },
   async 'ytdl:fetchText'(payload) {
     const url = payload && payload.url;
-    if (!url) throw new Error('缺少请求地址');
+    if (!url) throw new Error(tbg('err.missingUrl'));
     return { text: await fetchText(url, payload.timeoutMs) };
   },
   async 'ytdl:fetchJson'(payload) {
     const url = payload && payload.url;
-    if (!url) throw new Error('缺少请求地址');
+    if (!url) throw new Error(tbg('err.missingUrl'));
     const init = { method: (payload && payload.method) || 'GET' };
     if (payload && payload.headers) init.headers = payload.headers;
     if (payload && payload.body != null) init.body = payload.body;
@@ -354,11 +379,16 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   if (!type || type.indexOf('ytdl:') !== 0) return false;
   const handler = handlers[type];
   if (!handler) {
-    sendResponse({ ok: false, error: '未知的消息类型：' + type });
-    return false;
+    getSettings()
+      .then(() => sendResponse({ ok: false, error: tbg('err.unknownMessage', { type: type }) }))
+      .catch(() => sendResponse({ ok: false, error: 'Unknown message type: ' + type }));
+    return true;
   }
   Promise.resolve()
-    .then(() => handler(message.payload || {}, sender))
+    .then(async () => {
+      await getSettings();
+      return handler(message.payload || {}, sender);
+    })
     .then((data) => sendResponse({ ok: true, data: data }))
     .catch((error) => sendResponse({ ok: false, error: (error && error.message) || String(error) }));
   return true;

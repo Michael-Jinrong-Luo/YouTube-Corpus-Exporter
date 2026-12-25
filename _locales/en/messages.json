@@ -1,0 +1,20 @@
+{
+  "extName": {
+    "message": "YouTube Cap Downloader — Corpus Caption Collector"
+  },
+  "extShortName": {
+    "message": "YouTube Cap"
+  },
+  "extDescription": {
+    "message": "Built for corpus linguistics and discourse analysis: export YouTube captions and transcripts as TXT, SRT, VTT, JSON, Markdown or CSV with multilingual batch collection, filename presets and local-only processing."
+  },
+  "actionTitle": {
+    "message": "YouTube Cap Downloader"
+  },
+  "cmdTogglePanel": {
+    "message": "Show or hide the caption collector panel"
+  },
+  "cmdDownloadDefault": {
+    "message": "Download captions with current settings"
+  }
+}

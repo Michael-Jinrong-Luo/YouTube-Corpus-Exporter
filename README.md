@@ -12,7 +12,8 @@ Turn YouTube captions and transcripts into clean, local, research-ready corpus d
 
 [![Chrome | Edge](https://img.shields.io/badge/Chrome%20%7C%20Edge-116%2B-2563eb?logo=googlechrome&logoColor=white)](#installation)
 [![Manifest V3](https://img.shields.io/badge/Manifest-V3-cc0000)](manifest.json)
-[![Version](https://img.shields.io/badge/version-2.2.0-f59e0b)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-2.3.0-f59e0b)](CHANGELOG.md)
+[![Bilingual](https://img.shields.io/badge/interface-English%20%7C%20%E4%B8%AD%E6%96%87-0ea5e9)](#interface-language)
 [![License: MIT](https://img.shields.io/badge/license-MIT-16a34a.svg)](LICENSE)
 [![Corpus & Discourse](https://img.shields.io/badge/built%20for-corpus%20%26%20discourse%20research-7c3aed)](#research-use-cases)
 [![Local only](https://img.shields.io/badge/privacy-local--only-0d9488)](#privacy--permissions)
@@ -53,7 +54,8 @@ The idea is simple: **less time wrestling with exports, more time asking questio
 | **Filename presets** | Pick from eight built-in naming rules instead of typing a template. Use title, channel, language, video ID and date to keep a corpus organised. A custom template option is still available. |
 | **Reproducible metadata** | JSON and Markdown exports carry title, channel, video ID, language, source URL and export time. TXT can optionally include `[mm:ss]` timestamps or merge cues into paragraphs. |
 | **Five retrieval routes** | Transcript API → timedtext track → InnerTube fallback clients → player caption channel (reusing the page's PO Token) → on-page transcript panel. Each route falls back automatically. |
-| **Local project folders** | Save directly to `Downloads/YouTube字幕/` or your own subfolder. No “Save As” dialog on every download. Optional “ask every time” mode is available. |
+| **Bilingual interface** | English and Simplified Chinese, chosen automatically from your browser language. Switch manually at any time from the panel, pop-up or settings; the choice is remembered. |
+| **Local project folders** | Save directly to `Downloads/YouTube Captions/` (or `YouTube字幕/` on a Chinese install) or your own subfolder. No “Save As” dialog on every download. Optional “ask every time” mode is available. |
 | **Research-friendly interface** | In-page Shadow DOM panel with light/dark themes, a toolbar pop-up, a full options page, right-click menu and keyboard shortcuts (`Alt+Shift+S`, `Alt+Shift+D`). |
 | **SPA navigation** | Moving between YouTube videos without refreshing updates the panel, tracks and title automatically. |
 | **Private by design** | No analytics, no accounts, no author-operated servers. Captions are processed and saved on your machine. |
@@ -61,24 +63,24 @@ The idea is simple: **less time wrestling with exports, more time asking questio
 
 ## Interface
 
-> The screenshots below show the **real extension UI** rendered in a headless browser. The watch page is a local demo built for the screenshots (video, channel and caption tracks are sample data). The panel, pop-up and settings page are the extension's own pages.
+> The screenshots below show the **real extension UI** rendered in a headless browser. The watch page is a local demo built for the screenshots (video, channel and caption tracks are sample data). The panel, pop-up and settings page are the extension's own pages. English is shown first, followed by the Simplified Chinese interface.
 
 <p align="center">
   <img src="docs/screenshots/panel-dark.png" alt="Dark theme: the in-page caption collection panel on a demo YouTube watch page, showing language selection, export format, filename preset and download controls." width="100%">
 </p>
 
-<p align="center"><sub><strong>Dark theme</strong> — the in-page panel on a demo watch page. The real UI is in Simplified Chinese; video metadata in the demo is English.</sub></p>
+<p align="center"><sub><strong>English UI · dark theme</strong> — the in-page panel on a demo watch page, with a quick <strong>中文</strong> switch in the header.</sub></p>
 
 <p align="center">
   <img src="docs/screenshots/panel-light.png" alt="Light theme: the same caption collection panel showing SRT export, a custom filename template and four detected caption tracks." width="100%">
 </p>
 
-<p align="center"><sub><strong>Light theme</strong> — SRT export with a custom filename template and four detected caption tracks.</sub></p>
+<p align="center"><sub><strong>English UI · light theme</strong> — SRT export with a custom filename template and four detected caption tracks.</sub></p>
 
 <table align="center">
   <tr>
-    <td align="center" valign="top"><img src="docs/screenshots/panel-closeup.png" width="330" alt="Close-up of the extension panel: language selector, export format, filename preset, subfolder and action buttons."><br><sub><strong>Panel close-up</strong> — filename presets and live output preview.</sub></td>
-    <td align="center" valign="top"><img src="docs/screenshots/popup.png" width="320" alt="Extension toolbar pop-up showing the current video, number of caption tracks and quick actions."><br><sub><strong>Toolbar pop-up</strong> — current video and quick actions.</sub></td>
+    <td align="center" valign="top"><img src="docs/screenshots/panel-closeup.png" width="330" alt="Close-up of the English extension panel: caption language, export format, filename preset, subfolder and action buttons."><br><sub><strong>Panel close-up</strong> — English filename presets and live output preview.</sub></td>
+    <td align="center" valign="top"><img src="docs/screenshots/popup.png" width="320" alt="English extension toolbar pop-up showing the current video, number of caption tracks, quick actions and a language switch."><br><sub><strong>Toolbar pop-up (English)</strong> — current video, quick actions and a language button.</sub></td>
   </tr>
 </table>
 
@@ -86,7 +88,34 @@ The idea is simple: **less time wrestling with exports, more time asking questio
   <img src="docs/screenshots/options.png" width="820" alt="Options page: export settings, filename presets, retrieval preferences, research mission statement and links to GitHub and jr-l.com.">
 </p>
 
-<p align="center"><sub><strong>Options page</strong> — export defaults, retrieval preferences, shortcuts, config import/export and the research statement with links to the project and author.</sub></p>
+<p align="center"><sub><strong>English options page</strong> — interface language selector, export defaults, retrieval preferences, shortcuts, config import/export and the research statement.</sub></p>
+
+### Interface language
+
+On first run the extension **follows your browser language automatically**: Chinese browsers get Simplified Chinese; English and unsupported languages fall back to English. You can override the choice at any time:
+
+- **In-page panel:** click the **中文 / EN** button in the header.
+- **Toolbar pop-up:** click the language button in the top-right corner.
+- **Options page:** choose **Auto (browser language)**, **简体中文** or **English** under *Interface language*.
+
+The setting is saved in `chrome.storage.sync`. Changing it updates the panel, pop-up, options page, right-click menus and export metadata labels live — including panels already open in other YouTube tabs. The extension name and description in `chrome://extensions` are localized through Chrome's `_locales` mechanism and follow the browser locale. For other browser languages the interface falls back to English; the selector currently supports Simplified Chinese and English.
+
+#### 简体中文界面预览
+
+The same extension with the language set to Simplified Chinese — note the **EN** switch in the header and pop-up.
+
+<p align="center">
+  <img src="docs/screenshots/panel-dark-zh.png" alt="简体中文深色界面：页面内字幕采集面板，标题为 YouTube 语料采集器，右上角有 EN 切换按钮。" width="100%">
+</p>
+
+<p align="center"><sub><strong>简体中文 · 深色主题</strong> — 面板标题、语言按钮、文件名预设、状态文案与导出提示均已本地化。</sub></p>
+
+<table align="center">
+  <tr>
+    <td align="center" valign="top"><img src="docs/screenshots/popup-zh.png" width="320" alt="简体中文工具栏弹窗：当前视频、4 条字幕轨、下载当前语言与显示/隐藏面板按钮。" ><br><sub><strong>简体中文弹窗</strong></sub></td>
+    <td align="center" valign="top"><img src="docs/screenshots/options-zh.png" width="520" alt="简体中文设置页：界面语言选择为简体中文，展示导出、获取、界面与行为设置及研究理念说明。"><br><sub><strong>简体中文设置页</strong> — 自动 / 简体中文 / English 三种界面语言选项。</sub></td>
+  </tr>
+</table>
 
 ## Export formats
 
@@ -122,8 +151,8 @@ The idea is simple: **less time wrestling with exports, more time asking questio
 1. Open a YouTube video. Wait for the status line to report the number of caption tracks.
 2. Choose a caption track (the default follows your language priority, Chinese first by default).
 3. Pick an export format and a filename preset. The preview shows the final path before you save.
-4. Click **下载 (Download)**, or **全部语言 (All languages)** to collect every track.
-5. Files are saved to `Downloads/YouTube字幕/` unless you change the subfolder in the panel or settings.
+4. Click **Download**, or **All languages** to collect every track.
+5. Files are saved to `Downloads/YouTube Captions/` on an English install (Chinese installs default to `Downloads/YouTube字幕/`) unless you change the subfolder in the panel or settings. You can also click **中文** in the panel header to switch language instantly.
 
 ## Filename presets
 
@@ -183,6 +212,7 @@ This extension only retrieves captions/transcripts that YouTube already exposes 
 ```
 YouTubeCapDownloader/
 ├── manifest.json                    # Manifest V3
+├── _locales/en|zh_CN/               # localized extension name, description, action & command text
 ├── icons/                           # 16 / 32 / 48 / 128 / 256 px icons
 ├── src/
 │   ├── background/service-worker.js # cross-origin fetching, downloads, menus, commands, settings
@@ -191,11 +221,14 @@ YouTubeCapDownloader/
 │   │   ├── parser.js                # json3 / srv3 / VTT / SRT / transcript data parser
 │   │   ├── content.js               # Shadow DOM panel, retrieval orchestration, format rendering
 │   │   └── content.css              # panel host styles
-│   ├── shared/defaults.js           # default settings and filename presets
+│   ├── shared/
+│   │   ├── defaults.js              # default settings and filename presets
+│   │   └── i18n.js                  # English / Simplified Chinese dictionary + runtime helpers
 │   ├── options/                     # settings page
 │   └── popup/                       # toolbar pop-up
 ├── scripts/
 │   ├── generate-icons.mjs           # zero-dependency icon renderer
+│   ├── test-i18n.mjs                # bilingual dictionary / manifest / page-key tests
 │   ├── test-parser.mjs              # parser unit tests
 │   ├── test-background.mjs          # service-worker logic tests
 │   ├── smoke.mjs                    # real-extension smoke test in a headless browser
@@ -220,14 +253,14 @@ YouTubeCapDownloader/
 ## Development & testing
 
 ```bash
-npm test            # parser + background unit tests (Node >= 20)
+npm test            # i18n + parser + background unit tests (Node >= 20)
 npm run check       # syntax-check every JS entry point
 npm run icons       # regenerate icons from scripts/generate-icons.mjs
 npm run smoke       # load the real extension in headless Edge/Chromium and check injection
 npm run screenshots # regenerate screenshots and designed posters (docs/screenshots)
 ```
 
-- `npm run smoke` and `npm run screenshots` launch an isolated headless browser with a temporary profile and load the unpacked extension. On Windows they prefer Microsoft Edge because branded Chrome 137+ no longer accepts `--load-extension` from the command line. Set `CHROME_PATH` to override the browser.
+- `npm run smoke` and `npm run screenshots` launch an isolated headless browser with a temporary profile and load the unpacked extension. On Windows they prefer Microsoft Edge because branded Chrome 137+ no longer accepts `--load-extension` from the command line. Set `CHROME_PATH` to override the browser. The smoke test covers panel language switching, the options-page selector, the real toolbar pop-up and live cross-tab synchronization.
 - Screenshot generation uses a local mock watch page; it does not require a YouTube login or real video. The extension pages and in-page panel are the real ones.
 - After changing files, click **Reload** in `chrome://extensions` and refresh the YouTube tab. Debug logs can be enabled in the options page.
 
@@ -244,7 +277,7 @@ npm run screenshots # regenerate screenshots and designed posters (docs/screensh
   author  = {Luo, Michael J.},
   title   = {YouTube Cap Downloader: A Corpus and Discourse Research Caption Collector},
   year    = {2026},
-  version = {2.2.0},
+  version = {2.3.0},
   url     = {https://github.com/Michael-Jinrong-Luo/YouTube-Corpus-Exporter},
   license = {MIT}
 }
@@ -270,7 +303,8 @@ npm run screenshots # regenerate screenshots and designed posters (docs/screensh
 
 [![Chrome | Edge](https://img.shields.io/badge/Chrome%20%7C%20Edge-116%2B-2563eb?logo=googlechrome&logoColor=white)](#中文安装)
 [![Manifest V3](https://img.shields.io/badge/Manifest-V3-cc0000)](manifest.json)
-[![Version](https://img.shields.io/badge/version-2.2.0-f59e0b)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-2.3.0-f59e0b)](CHANGELOG.md)
+[![Bilingual](https://img.shields.io/badge/interface-English%20%7C%20%E4%B8%AD%E6%96%87-0ea5e9)](#界面语言)
 [![License: MIT](https://img.shields.io/badge/license-MIT-16a34a.svg)](LICENSE)
 [![Research](https://img.shields.io/badge/built%20for-corpus%20%26%20discourse%20research-7c3aed)](#核心理念)
 
@@ -300,6 +334,7 @@ npm run screenshots # regenerate screenshots and designed posters (docs/screensh
 | --- | --- |
 | **面向研究的导出** | TXT、SRT、VTT、JSON、Markdown、CSV 六种格式。纯文本适合细读；带时间码的字幕适合对齐与回看；JSON/CSV 适合脚本与统计流程。 |
 | **多语言采集** | 可选择任意可用字幕轨，也可用「全部语言」一次批量导出；自动生成与人工字幕分开标注。 |
+| **中英双语界面** | 自动跟随浏览器语言选择中文或 English；也可在面板、弹窗或设置页随时手动切换并记住选择。 |
 | **文件名预设下拉** | 内置 8 种命名组合，直接选择即可，不必手写模板；同时保留「自定义」占位符输入。 |
 | **可追溯的元数据** | JSON/Markdown 带标题、频道、视频 ID、语言、来源链接与导出时间；TXT 可选时间戳或合并段落。 |
 | **五条获取通道** | 转录接口 → 字幕轨 `timedtext` → InnerTube 备用客户端 → 播放器字幕通道（复用 PO Token）→ 页面转录面板；任一成功即停止。 |
@@ -311,34 +346,33 @@ npm run screenshots # regenerate screenshots and designed posters (docs/screensh
 
 ## 界面与设计展示
 
-> 以下截图展示的是**扩展真实界面**（在无头浏览器中加载真实扩展并渲染）。观看页是为截图搭建的本地演示页，视频、频道与字幕轨为示例数据；面板、弹窗、设置页均为扩展本身。
+> 以下截图展示的是**扩展真实界面**（在无头浏览器中加载真实扩展并渲染）。观看页是为截图搭建的本地演示页，视频、频道与字幕轨为示例数据；面板、弹窗、设置页均为扩展本身。英文界面截图见上方，以下为简体中文界面。
 
 <img src="docs/screenshots/hero.png" alt="品牌海报：Built for corpus linguistics and discourse analysis. Turn video captions into research-ready corpus data.">
 
 <p align="center">
-  <img src="docs/screenshots/panel-dark.png" alt="深色主题：演示观看页上的扩展面板，包含语言选择、导出格式、文件名预设与下载按钮。" width="100%">
+  <img src="docs/screenshots/panel-dark-zh.png" alt="简体中文深色主题：演示观看页上的扩展面板，包含语言选择、导出格式、文件名预设、下载按钮与 EN 语言切换按钮。" width="100%">
 </p>
 
-<p align="center"><sub><strong>深色主题</strong> — 页面内采集面板（演示观看页；扩展界面为中文）。</sub></p>
+<p align="center"><sub><strong>简体中文 · 深色主题</strong> — 页面内采集面板，右上角按钮可直接切换 English。</sub></p>
 
 <p align="center">
-  <img src="docs/screenshots/panel-light.png" alt="浅色主题：面板显示 SRT 导出、自定义文件名模板与四条字幕轨。" width="100%">
+  <img src="docs/screenshots/panel-light-zh.png" alt="简体中文浅色主题：面板显示 SRT 导出、自定义文件名模板与四条字幕轨。" width="100%">
 </p>
 
-<p align="center"><sub><strong>浅色主题</strong> — SRT 导出、自定义文件名模板与四条字幕轨。</sub></p>
-
-<table align="center">
-  <tr>
-    <td align="center" valign="top"><img src="docs/screenshots/panel-closeup.png" width="300" alt="面板特写：语言选择、导出格式、文件名预设、保存子文件夹与操作按钮。"><br><sub><strong>面板特写</strong> — 文件名预设与实时路径预览。</sub></td>
-    <td align="center" valign="top"><img src="docs/screenshots/popup.png" width="320" alt="工具栏弹窗：当前视频、字幕轨数量与快捷操作。"><br><sub><strong>工具栏弹窗</strong> — 当前视频信息与快捷入口。</sub></td>
-  </tr>
-</table>
+<p align="center"><sub><strong>简体中文 · 浅色主题</strong> — SRT 导出、自定义文件名模板与四条字幕轨。</sub></p>
 
 <p align="center">
-  <img src="docs/screenshots/options.png" width="820" alt="设置页：导出默认项、文件名预设、获取偏好、研究理念说明以及 GitHub 与 jr-l.com 链接。">
+  <img src="docs/screenshots/popup-zh.png" width="320" alt="简体中文工具栏弹窗：当前视频、四条字幕轨、下载当前语言、显示/隐藏面板与 EN 语言切换按钮。">
 </p>
 
-<p align="center"><sub><strong>设置页</strong> — 导出默认项、获取偏好、快捷键、配置导入导出，以及研究理念说明与项目链接。</sub></p>
+<p align="center"><sub><strong>简体中文工具栏弹窗</strong> — 当前视频信息、快捷入口与 EN 语言切换按钮。</sub></p>
+
+<p align="center">
+  <img src="docs/screenshots/options-zh.png" width="820" alt="简体中文设置页：导出默认项、文件名预设、获取偏好、研究理念说明、GitHub 与 jr-l.com 链接，以及界面语言选择。">
+</p>
+
+<p align="center"><sub><strong>简体中文设置页</strong> — 顶部「界面语言」可切换自动、简体中文或 English；其余设置与英文版完全同步。</sub></p>
 
 ## 六种导出格式
 
@@ -369,13 +403,21 @@ npm run screenshots # regenerate screenshots and designed posters (docs/screensh
 
 > 从旧版本更新？在扩展管理页点击本扩展的「重新加载」，再刷新 YouTube 页面。
 
+## 界面语言
+
+- **自动跟随浏览器**：默认的「自动」选项会根据浏览器 UI 语言选择界面；中文浏览器使用简体中文，英文或其他暂不支持的语言回退到 English。
+- **页面内面板**：点击面板标题栏右侧的 **EN / 中文** 按钮，可立即切换并记住选择。
+- **工具栏弹窗**：点击右上角的语言按钮同样可即时切换。
+- **设置页**：在顶部「界面语言」中选择「自动（跟随浏览器语言）」「简体中文」或「English」。
+- 切换会实时同步到已打开的 YouTube 面板、弹窗、设置页、右键菜单以及 Markdown 导出的元数据标签；扩展名称与描述在 `chrome://extensions` 中也会通过 Chrome `_locales` 跟随浏览器语言。
+
 ## 中文使用步骤
 
 1. 打开 YouTube 视频，等待状态栏显示检测到的字幕轨数量。
 2. 选择字幕语言（默认按设置里的语言优先级自动选择，中文优先）。
 3. 选择导出格式和文件名预设，下方会实时预览保存路径。
 4. 点击「下载」，或点「全部语言」批量采集所有字幕轨。
-5. 文件默认保存到 `下载目录/YouTube字幕/`，可在面板或设置页修改子文件夹。
+5. 文件默认保存到 `下载目录/YouTube字幕/`（英文界面新安装默认是 `Downloads/YouTube Captions/`），可在面板或设置页修改子文件夹。
 
 ## 文件名预设
 
@@ -437,6 +479,7 @@ npm run screenshots # regenerate screenshots and designed posters (docs/screensh
 - `src/content/parser.js`：解析 json3、srv3/XML、WebVTT、SRT、纯文本与转录面板数据，处理滚动字幕去重。
 - `src/content/content.js`：Shadow DOM 面板、五通道回退编排、格式渲染、SPA 导航适配。
 - `src/options/`、`src/popup/`、`src/shared/defaults.js`：设置页、工具栏弹窗、共享默认值与文件名预设。
+- `src/shared/i18n.js` 与 `_locales/`：双语运行时（English / 简体中文，支持自动识别与手动切换）以及扩展名称、描述、快捷键说明的 Chrome 本地化资源。
 
 **为什么需要 MAIN world 桥接？** YouTube 的 `timedtext` 接口通常要求与播放器请求绑定的 PO Token。桥接脚本观察播放器自身的请求并复用其字幕地址/令牌；后台 Service Worker 负责跨域请求和下载。
 
@@ -445,7 +488,7 @@ npm run screenshots # regenerate screenshots and designed posters (docs/screensh
 ## 开发与测试
 
 ```bash
-npm test            # 解析器 + 后台逻辑单元测试（Node >= 20）
+npm test            # 双语词典 + 解析器 + 后台逻辑单元测试（Node >= 20）
 npm run check       # 全部 JS 语法检查
 npm run icons       # 重新生成图标
 npm run smoke       # 在无头 Edge/Chromium 中加载真实扩展并做冒烟测试
@@ -469,7 +512,7 @@ npm run screenshots # 重新生成界面截图与设计海报（docs/screenshots
   author  = {Luo, Michael J.},
   title   = {YouTube Cap Downloader: A Corpus and Discourse Research Caption Collector},
   year    = {2026},
-  version = {2.2.0},
+  version = {2.3.0},
   url     = {https://github.com/Michael-Jinrong-Luo/YouTube-Corpus-Exporter},
   license = {MIT}
 }
